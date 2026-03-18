@@ -871,6 +871,33 @@ json oaicompat_chat_params_parse(
     if (!chat_params.parser.empty()) {
         llama_params["chat_parser"] = chat_params.parser;
     }
+
+    // Reasoning budget: pass parameters through to sampling layer.
+    {
+        int reasoning_budget = opt.reasoning_budget;
+        if (reasoning_budget == -1 && body.contains("thinking_budget_tokens")) {
+            reasoning_budget = json_value(body, "thinking_budget_tokens", -1);
+        }
+
+        if (reasoning_budget >= 0 && !opt.enable_thinking && !chat_params.thinking_forced_open) {
+            llama_params["reasoning_budget_activate_immediately"] = false;
+        }
+
+        if (reasoning_budget >= 0 && !opt.enable_thinking) {
+            llama_params["reasoning_budget_tokens"] = reasoning_budget;
+            llama_params["reasoning_budget_start_tag"] = opt.think_tokens.begin;
+            llama_params["reasoning_budget_end_tag"] = opt.think_tokens.end;
+            llama_params["reasoning_budget_message"] = opt.reasoning_budget_message;
+            llama_params["reasoning_budget_activate_immediately"] = chat_params.thinking_forced_open;
+        }
+        else if (reasoning_budget >= 0 && !opt.think_tokens.end.empty()) {
+            llama_params["reasoning_budget_tokens"] = reasoning_budget;
+            llama_params["reasoning_budget_start_tag"] = opt.think_tokens.begin;
+            llama_params["reasoning_budget_end_tag"] = opt.think_tokens.end;
+            llama_params["reasoning_budget_message"] = opt.reasoning_budget_message;
+            llama_params["reasoning_budget_activate_immediately"] = chat_params.thinking_forced_open;
+        }
+    }
     // Handle "n" field
     int n_choices = json_value(body, "n", 1);
     if (n_choices != 1) {
@@ -1559,6 +1586,33 @@ json anthropic_params_from_json(
     }
     if (!chat_params.parser.empty()) {
         llama_params["chat_parser"] = chat_params.parser;
+    }
+
+    // Reasoning budget: pass parameters through to sampling layer.
+    {
+        int reasoning_budget = opt.reasoning_budget;
+        if (reasoning_budget == -1 && body.contains("thinking_budget_tokens")) {
+            reasoning_budget = json_value(body, "thinking_budget_tokens", -1);
+        }
+
+        if (reasoning_budget >= 0 && !opt.enable_thinking && !chat_params.thinking_forced_open) {
+            llama_params["reasoning_budget_activate_immediately"] = false;
+        }
+
+        if (reasoning_budget >= 0 && !opt.enable_thinking) {
+            llama_params["reasoning_budget_tokens"] = reasoning_budget;
+            llama_params["reasoning_budget_start_tag"] = opt.think_tokens.begin;
+            llama_params["reasoning_budget_end_tag"] = opt.think_tokens.end;
+            llama_params["reasoning_budget_message"] = opt.reasoning_budget_message;
+            llama_params["reasoning_budget_activate_immediately"] = chat_params.thinking_forced_open;
+        }
+        else if (reasoning_budget >= 0 && !opt.think_tokens.end.empty()) {
+            llama_params["reasoning_budget_tokens"] = reasoning_budget;
+            llama_params["reasoning_budget_start_tag"] = opt.think_tokens.begin;
+            llama_params["reasoning_budget_end_tag"] = opt.think_tokens.end;
+            llama_params["reasoning_budget_message"] = opt.reasoning_budget_message;
+            llama_params["reasoning_budget_activate_immediately"] = chat_params.thinking_forced_open;
+        }
     }
 
     // Handle "n" field

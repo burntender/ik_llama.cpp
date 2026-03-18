@@ -2,6 +2,7 @@
 #include "sampling.h"
 #include "llama-vocab.h"
 #include "common.h"
+#include "reasoning-budget.h"
 #include <random>
 #include <nlohmann/json.hpp>
 using json = nlohmann::ordered_json;
@@ -81,6 +82,17 @@ struct common_sampler * common_sampler_init(const struct llama_model * model, co
     }
     result->grammar = grmr;
     llama_sampling_set_rng_seed(result, params.seed);
+
+    if (params.reasoning_budget_tokens >= 0 && !params.reasoning_budget_forced.empty()) {
+        result->reasoning_budget = common_reasoning_budget_init(
+            vocab,
+            params.reasoning_budget_start,
+            params.reasoning_budget_end,
+            params.reasoning_budget_forced,
+            params.reasoning_budget_tokens,
+            params.reasoning_budget_activate_immediately ? REASONING_BUDGET_COUNTING : REASONING_BUDGET_IDLE);
+    }
+
     for (const auto& cnstr : params.samplers_sequence)
     {
         switch (cnstr)
@@ -118,6 +130,10 @@ void common_sampler_free(struct common_sampler * ctx) {
     }
     if (ctx->smpl !=NULL)
         llama_sampler_dry_free(ctx->smpl);
+    if (ctx->reasoning_budget != nullptr && ctx->reasoning_budget->iface != nullptr && ctx->reasoning_budget->iface->free != nullptr) {
+        ctx->reasoning_budget->iface->free(ctx->reasoning_budget);
+        delete ctx->reasoning_budget;
+    }
     delete ctx;
 }
 
@@ -143,6 +159,9 @@ static void llama_grammar_reset(common_sampler * ctx) {
 void common_sampler_reset(common_sampler * ctx) {
     llama_grammar_reset(ctx);
     llama_sampler_dry_reset(ctx->smpl);
+    if (ctx->reasoning_budget != nullptr && ctx->reasoning_budget->iface != nullptr && ctx->reasoning_budget->iface->reset != nullptr) {
+        ctx->reasoning_budget->iface->reset(ctx->reasoning_budget);
+    }
 }
 
 void common_sampler_review(common_sampler * ctx, const size_t n_unsent, const bool rewind_status) {
@@ -164,6 +183,13 @@ void common_sampler_clone(common_sampler * src, common_sampler * dst) {
         llama_grammar_free(dst->grammar);
         dst->grammar = nullptr;
     }
+    if (dst->reasoning_budget != nullptr) {
+        if (dst->reasoning_budget->iface != nullptr && dst->reasoning_budget->iface->free != nullptr) {
+            dst->reasoning_budget->iface->free(dst->reasoning_budget);
+        }
+        delete dst->reasoning_budget;
+        dst->reasoning_budget = nullptr;
+    }
 
     if (src->grammar) {
         dst->grammar_root = src->grammar_root;
@@ -173,6 +199,10 @@ void common_sampler_clone(common_sampler * src, common_sampler * dst) {
 
     dst->prev = src->prev;
     dst->smpl = llama_sampler_dry_clone(src->smpl);
+    dst->reasoning_budget = nullptr;
+    if (src->reasoning_budget != nullptr && src->reasoning_budget->iface != nullptr && src->reasoning_budget->iface->clone != nullptr) {
+        dst->reasoning_budget = src->reasoning_budget->iface->clone(src->reasoning_budget);
+    }
 }
 
 llama_token llama_sampling_last(common_sampler * ctx) {
@@ -538,6 +568,10 @@ static llama_token_data_array llama_sampling_prepare_impl(
         llama_grammar_sample(ctx_sampling->grammar, ctx_main, &cur_p);
     }
 
+    if (ctx_sampling->reasoning_budget != nullptr && ctx_sampling->reasoning_budget->iface != nullptr && ctx_sampling->reasoning_budget->iface->apply != nullptr) {
+        ctx_sampling->reasoning_budget->iface->apply(ctx_sampling->reasoning_budget, &cur_p);
+    }
+
     return cur_p;
 }
 
@@ -585,6 +619,9 @@ void common_sampler_accept(
     }
     if (ctx_sampling->smpl) {
         llama_sampler_dry_accept(ctx_sampling->smpl, id);
+    }
+    if (ctx_sampling->reasoning_budget != nullptr && ctx_sampling->reasoning_budget->iface != nullptr && ctx_sampling->reasoning_budget->iface->accept != nullptr) {
+        ctx_sampling->reasoning_budget->iface->accept(ctx_sampling->reasoning_budget, id);
     }
 }
 

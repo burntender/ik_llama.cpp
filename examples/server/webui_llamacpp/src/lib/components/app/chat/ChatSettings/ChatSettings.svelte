@@ -243,6 +243,11 @@
 					type: 'checkbox'
 				},
 				{
+					key: 'disableThinking',
+					label: 'Disable model thinking',
+					type: 'checkbox'
+				},
+				{
 					key: 'disableReasoningFormat',
 					label: 'Show raw LLM output',
 					type: 'checkbox'

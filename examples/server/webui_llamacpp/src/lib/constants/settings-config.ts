@@ -8,6 +8,7 @@ export const SETTING_CONFIG_DEFAULT: Record<string, string | number | boolean> =
 	showThoughtInProgress: false,
 	showToolCalls: false,
 	disableReasoningFormat: false,
+	disableThinking: false,
 	keepStatsVisible: false,
 	showMessageStats: true,
 	askForTitleConfirmation: false,
@@ -87,6 +88,8 @@ export const SETTING_CONFIG_INFO: Record<string, string> = {
 		'Display tool call labels and payloads from Harmony-compatible delta.tool_calls data below assistant messages.',
 	disableReasoningFormat:
 		'Show raw LLM output without backend parsing and frontend Markdown rendering to inspect streaming across different models.',
+	disableThinking:
+		'Send enable_thinking=false and thinking_budget_tokens=0 with each chat request to discourage Qwen-style thinking output.',
 	keepStatsVisible: 'Keep processing statistics visible after generation finishes.',
 	showMessageStats:
 		'Display generation statistics (tokens/second, token count, duration) below each assistant message.',

@@ -301,9 +301,10 @@ void server_context::init() {
         }
 
         // thinking is enabled if:
-        // 1. It's not explicitly disabled (reasoning_budget == 0)
+        // 1. It's not explicitly disabled via --reasoning off
         // 2. The chat template supports it
-        const bool enable_thinking = params_base.use_jinja && params_base.reasoning_budget != 0 && common_chat_templates_support_enable_thinking(chat_templates.get());
+        const bool template_supports_thinking = params_base.use_jinja && common_chat_templates_support_enable_thinking(chat_templates.get());
+        const bool enable_thinking = params_base.enable_reasoning != 0 && template_supports_thinking;
         SRV_INF("%s: chat template, thinking = %d\n", __func__, enable_thinking);
 
         chat_params = {
@@ -315,6 +316,9 @@ void server_context::init() {
             /* allow_image           */ mctx ? mtmd_support_vision(mctx) : false,
             /* allow_audio           */ mctx ? mtmd_support_audio(mctx) : false,
             /* enable_thinking       */ enable_thinking,
+            /* think_tokens          */ params_base.think_tokens,
+            /* reasoning_budget      */ params_base.reasoning_budget,
+            /* reasoning_budget_msg  */ params_base.reasoning_budget_message,
            // /* media_path            */ params_base.media_path,
         };
     }
@@ -892,6 +896,26 @@ bool server_context::launch_slot_with_task(server_slot& slot, server_task& task)
     slot.sparams.seed = json_value(data, "seed", default_sparams.seed);
     slot.sparams.n_probs = json_value(data, "n_probs", default_sparams.n_probs);
     slot.sparams.min_keep = json_value(data, "min_keep", default_sparams.min_keep);
+    slot.sparams.reasoning_budget_tokens = json_value(data, "reasoning_budget_tokens", default_sparams.reasoning_budget_tokens);
+    slot.sparams.reasoning_budget_activate_immediately = json_value(data, "reasoning_budget_activate_immediately", default_sparams.reasoning_budget_activate_immediately);
+
+    if (slot.sparams.reasoning_budget_tokens >= 0) {
+        const auto start_tag = json_value(data, "reasoning_budget_start_tag", std::string());
+        const auto end_tag = json_value(data, "reasoning_budget_end_tag", std::string());
+        const auto message = json_value(data, "reasoning_budget_message", std::string());
+
+        slot.sparams.reasoning_budget_start.clear();
+        slot.sparams.reasoning_budget_end.clear();
+        slot.sparams.reasoning_budget_forced.clear();
+
+        if (!start_tag.empty()) {
+            slot.sparams.reasoning_budget_start = common_tokenize(model, start_tag, false, true);
+        }
+        if (!end_tag.empty()) {
+            slot.sparams.reasoning_budget_end = common_tokenize(model, end_tag, false, true);
+            slot.sparams.reasoning_budget_forced = common_tokenize(model, message + end_tag, false, true);
+        }
+    }
 
     slot.params.post_sampling_probs = json_value(data, "post_sampling_probs", defaults.post_sampling_probs);
 
@@ -1685,6 +1709,8 @@ json server_context::get_formated_generation(const server_slot& slot) const {
         {"grammar",                   slot.sparams.grammar},
         {"grammar_triggers",          grammar_triggers},
         {"preserved_tokens",          slot.sparams.preserved_tokens},
+        {"reasoning_budget_tokens",   slot.sparams.reasoning_budget_tokens},
+        {"reasoning_budget_activate_immediately", slot.sparams.reasoning_budget_activate_immediately},
         {"chat_format",               common_chat_format_name(slot.params.oaicompat_chat_syntax.format)},
         {"reasoning_format",          common_reasoning_format_name(slot.params.oaicompat_chat_syntax.reasoning_format)},
         {"reasoning_in_content",      slot.params.oaicompat_chat_syntax.reasoning_in_content},

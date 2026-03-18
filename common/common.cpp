@@ -18,6 +18,7 @@
 #include "json-schema-to-grammar.h"
 #include <algorithm>
 #include <cinttypes>
+#include <cctype>
 #include <climits>
 #include <cmath>
 #include <codecvt>
@@ -1922,6 +1923,11 @@ bool gpt_params_find_arg(int argc, char ** argv, const std::string & arg, gpt_pa
         params.reasoning_budget = std::stoi(argv[i]);
         return true;
     }
+    if (arg == "--reasoning-budget-message") {
+        CHECK_ARG
+        params.reasoning_budget_message = argv[i];
+        return true;
+    }
     if (arg == "--sql-save-file") {
         CHECK_ARG
         params.sql_save_file = argv[i];
@@ -1963,6 +1969,9 @@ bool gpt_params_find_arg(int argc, char ** argv, const std::string & arg, gpt_pa
         std::string value = argv[i];
         auto parsed = json::parse(value);
         for (const auto& item : parsed.items()) {
+            if (item.key() == "enable_thinking") {
+                fprintf(stderr, "warning: setting 'enable_thinking' via --chat-template-kwargs is deprecated. Use --reasoning on / --reasoning off instead.\n");
+            }
             params.default_template_kwargs[item.key()] = item.value().dump();
         }
         return true;
@@ -1971,6 +1980,29 @@ bool gpt_params_find_arg(int argc, char ** argv, const std::string & arg, gpt_pa
         CHECK_ARG
         std::string value = argv[i];
         params.reasoning_format = common_reasoning_format_from_name(value);
+        return true;
+    }
+    if (arg == "--reasoning" || arg == "-rea") {
+        CHECK_ARG
+        std::string value = argv[i];
+        std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) {
+            return std::tolower(c);
+        });
+        if (value == "on" || value == "true" || value == "1" || value == "yes") {
+            params.enable_reasoning = 1;
+            params.default_template_kwargs["enable_thinking"] = "true";
+        }
+        else if (value == "off" || value == "false" || value == "0" || value == "no") {
+            params.enable_reasoning = 0;
+            params.default_template_kwargs["enable_thinking"] = "false";
+        }
+        else if (value == "auto") {
+            params.enable_reasoning = -1;
+        }
+        else {
+            fprintf(stderr, "error: unknown value for --reasoning: '%s'\n", argv[i]);
+            invalid_param = true;
+        }
         return true;
     }
     if (arg == "--no-prefill-assistant") {
@@ -2380,9 +2412,11 @@ void gpt_params_print_usage(int /*argc*/, char ** argv, const gpt_params & param
                         "- deepseek-legacy: keeps `<think>` tags in `message.content` while also populating `message.reasoning_content`\n"
                         "(default: none)", });
     options.push_back({ "main",      "       --chat-template-kwargs JSON",  "sets additional params for the json template parser"});
+    options.push_back({ "main",      "       -rea, --reasoning [on|off|auto]", "use reasoning/thinking in chat ('on', 'off', or 'auto', default: 'auto' = detect from template)" });
     options.push_back({ "main",      "       --reasoning-budget N",  "controls the amount of thinking allowed.\n"
                                                                                                      "currently only one of: -1 for unrestricted thinking budget, or 0 to disable thinking"
                                                                                                       "(default: -1)" });
+    options.push_back({ "main",      "       --reasoning-budget-message MESSAGE", "message injected before the end-of-thinking tag when the reasoning budget is exhausted" });
     options.push_back({ "main",      "       --reasoning-tokens FORMAT",     "exclude reasoning tokens to select the slot more accurately.\n"
 						                                                                                            "none: include all tokens\n"
                                                                                                                     "auto: exclude all tokens between <think> and </think>\n"

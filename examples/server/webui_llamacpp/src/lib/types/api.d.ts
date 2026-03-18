@@ -158,6 +158,8 @@ export interface ApiChatCompletionRequest {
 	model?: string;
 	// Reasoning parameters
 	reasoning_format?: string;
+	thinking_budget_tokens?: number;
+	chat_template_kwargs?: Record<string, unknown>;
 	// Generation parameters
 	temperature?: number;
 	max_tokens?: number;

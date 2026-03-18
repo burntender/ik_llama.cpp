@@ -104,6 +104,14 @@ typedef struct common_params_sampling {
 
     std::unordered_map<llama_token, float> logit_bias; // logit bias for specific tokens
 
+    // reasoning budget sampler parameters
+    // these are populated by the server/CLI based on chat template params
+    int32_t                  reasoning_budget_tokens = -1;
+    bool                     reasoning_budget_activate_immediately = false;
+    std::vector<llama_token> reasoning_budget_start;
+    std::vector<llama_token> reasoning_budget_end;
+    std::vector<llama_token> reasoning_budget_forced;
+
     std::vector<llama_token> penalty_prompt_tokens;
     bool                     use_penalty_prompt_tokens = false;
 } llama_sampling_params;
@@ -126,6 +134,7 @@ struct common_sampler {
     std::vector<llama_token>      prev;
     std::vector<llama_token_data> cur;
     llama_sampler_dry* smpl;
+    llama_sampler * reasoning_budget = nullptr;
 
     llama_sampler_adaptive_p * adapt_p_ctx;    // adaptive p sampler
 

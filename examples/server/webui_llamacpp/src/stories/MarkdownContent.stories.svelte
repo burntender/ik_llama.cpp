@@ -68,7 +68,7 @@ All links should have \`target="_blank"\` and \`rel="noopener noreferrer"\` attr
 		class: 'max-w-[56rem] w-[calc(100vw-2rem)]'
 	}}
 	play={async ({ canvasElement }) => {
-		const { expect } = await import('storybook/internal/test');
+		const { expect } = await import('storybook/test');
 		
 		// Wait for component to render
 		await new Promise(resolve => setTimeout(resolve, 100));

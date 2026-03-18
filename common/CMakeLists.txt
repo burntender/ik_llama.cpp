@@ -61,6 +61,8 @@ add_library(${TARGET} STATIC
 	chat-peg-parser.cpp
     chat-peg-parser.h
     common.cpp
+    reasoning-budget.h
+    reasoning-budget.cpp
     sampling.h
     sampling.cpp
     console.h
